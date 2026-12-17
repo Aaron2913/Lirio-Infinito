@@ -1,6 +1,8 @@
 # Flores infinitas — versión minimalista
 
-Solo muestra el ramo animado, la mariposa y el botón de música. Se eliminaron la cabecera, el código visible, la barra de reproducción, los ajustes, el selector de archivos, el volumen y el pie de página. La animación 3D se repite automáticamente, salvo que el dispositivo tenga activada la preferencia de movimiento reducido. Conserva el modo de video de respaldo automático y una imagen si no se puede reproducir el video.
+Al abrir la página, la mariposa escribe «Para ti, Allyson» con partículas violetas. La dedicatoria dura 11,75 segundos, incluidos 3 segundos con el mensaje completo. Después empieza el bucle original del ramo. Para repetir la dedicatoria, recarga la página.
+
+Con la preferencia de movimiento reducido se omite la introducción y se muestra el ramo en pausa. Si WebGL no está disponible, se usa el video de respaldo y, si tampoco se puede reproducir, se muestra la imagen.
 
 ## Publicar en GitHub Pages
 
@@ -13,8 +15,12 @@ Para Cloudflare Pages, sube el ZIP directamente en Direct Upload. No requiere in
 
 ## Música
 
-Pulsa **Poner música** para escuchar el instrumental; vuelve a pulsar para pausarlo. Para cambiar la canción de todos los visitantes, sustituye assets/musica.mp3 por un archivo MP3 propio o con permiso de publicación, conservando exactamente el nombre.
+La canción intenta empezar al abrir la página. Si el navegador bloquea el inicio automático, toca el ramo, haz clic o pulsa **Poner música**. La canción se repite completa. Al pulsar **Pausar música**, queda en pausa hasta que vuelvas a pulsar el botón.
+
+Para cambiar de canción, conserva el nombre `assets/musica.mp3` y cambia el valor de `?v=` del audio en `index.html` en la misma publicación. Así el navegador solicita la versión nueva. Puedes usar los primeros 12 caracteres del SHA-256 del MP3, que se obtiene en PowerShell con `(Get-FileHash .\assets\musica.mp3).Hash.Substring(0,12).ToLower()`.
 
 ## Prueba
 
-Para abrir localmente: index.html, o Live Server. La animación se puede girar arrastrando y acercar mediante rueda o pellizco. La URL con ?modo=video permite comprobar el respaldo.
+Abre `index.html` directamente o con Live Server. Comprueba que al tocar el ramo suena la música, que puedes pausarla y reanudarla y que, al terminar la canción, vuelve al inicio. En la pestaña Red del navegador, con Live Server, filtra por `musica.mp3` y comprueba la versión de la URL y el estado 200 o 206.
+
+La animación se puede girar arrastrando y acercar mediante rueda o pellizco. La URL con `?modo=video` permite comprobar el video de respaldo.

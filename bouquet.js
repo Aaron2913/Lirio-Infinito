@@ -105,9 +105,12 @@ function createRenderer(canvas,data,deviceScale=1) {
    return true;
  }
  const count=data.length/12;
+ // La geometría termina con los vértices de las alas, el cuerpo y las antenas.
+ let butterflyStart=count;
+ while(butterflyStart>0&&data[12*(butterflyStart-1)+11]===1)butterflyStart--;
  return {
    count,get scale(){return scale;},set scale(v){scale=clamp(v,.65,1.65);},
-   draw(t,{offset=0,pitch=.19,zoom=1,glyphs=true}={}){
+   draw(t,{offset=0,pitch=.19,zoom=1,glyphs=true}={},flight=null){
      if(gl.isContextLost())throw new Error('Contexto WebGL perdido.');
      if(!resize())return;
      const reveal=smooth(.35,4.6,t)*(1-smooth(17.0,19.4,t));
@@ -116,12 +119,26 @@ function createRenderer(canvas,data,deviceScale=1) {
      const baseDist=Math.max(7.1,6.2/Math.max(.55,aspect));
      const dist=baseDist*lerp(1,.62,close)/zoom,angle=t*.40+offset+.24;
      const target=[0,lerp(.1,1.30,close),0];
-     const eye=[Math.sin(angle)*dist*Math.cos(pitch),target[1]+dist*Math.sin(pitch),Math.cos(angle)*dist*Math.cos(pitch)];
+     // Seguir el centro de la órbita original mientras la mariposa escribe.
+     // Al soltar la cámara, la matriz converge a la del primer cuadro del ramo.
+     if(flight){
+       const a=t*.63+.6,r=2.35+.18*Math.sin(t*1.8);
+       target[0]=Math.cos(a)*r*flight.follow;
+       target[1]=lerp(.1,2.1+.50*Math.sin(t*1.5+.6),flight.follow);
+       target[2]=Math.sin(a)*r*flight.follow;
+     }
+     const eye=[target[0]+Math.sin(angle)*dist*Math.cos(pitch),target[1]+dist*Math.sin(pitch),target[2]+Math.cos(angle)*dist*Math.cos(pitch)];
+     const camera=view(eye,target),lens=projection(Math.PI/3.50,aspect);
+     if(flight){
+       camera[12]+=(2*flight.x-1)*dist*flight.follow/lens[0];
+       camera[13]+=(1-2*flight.y)*dist*flight.follow/lens[5];
+     }
      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-     gl.uniformMatrix4fv(uniforms.view,false,view(eye,target));gl.uniformMatrix4fv(uniforms.projection,false,projection(Math.PI/3.50,aspect));
+     gl.uniformMatrix4fv(uniforms.view,false,camera);gl.uniformMatrix4fv(uniforms.projection,false,lens);
      gl.uniform1f(uniforms.time,t);gl.uniform1f(uniforms.reveal,reveal);
      gl.uniform1f(uniforms.pixels,Math.max(1.8,canvas.height*.0044));gl.uniform1f(uniforms.glyphs,glyphs?1:0);
-     gl.drawArrays(gl.POINTS,0,count);
+     const first=flight?butterflyStart:0;
+     gl.drawArrays(gl.POINTS,first,count-first);
    },
    destroy(){gl.deleteTexture(atlas);gl.deleteBuffer(buf);gl.deleteProgram(program);}
  };

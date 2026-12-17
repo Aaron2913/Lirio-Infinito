@@ -1,6 +1,6 @@
 /* Geometría paramétrica original. Usada también por el Worker. */
 'use strict';
-function createBouquet(quality=1){
+function createBouquet(quality=1,butterflyOnly=false){
 quality=Math.max(.25,Math.min(1,Number(quality)||1));
 const TAU = Math.PI*2, PI = Math.PI;
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -15,7 +15,7 @@ const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 const norm=v=>mul(v,1/(Math.hypot(...v)||1));
 let seed=41902;
 const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
-let storage = new Float32Array(Math.ceil(520000 * Math.max(.25,quality)) * 12);
+let storage = new Float32Array(Math.ceil((butterflyOnly?14000:520000) * quality) * 12);
 const density=.66*Math.sqrt(quality);
 let pointCount = 0;
 function addPoint(p,n,c,phase,kind=0) {
@@ -42,6 +42,7 @@ function surface(fn,col,nu,nv,phase,kind=0){
     addPoint(p,n,color,typeof phase==='function'?phase(u,v,p):phase,kind);
   }
 }
+if(!butterflyOnly){
 const rosePaper=rgb('c77d9b'),paperLight=rgb('efd0dc'),paperDark=rgb('85465e');
 // Capas de papel plisado: un cono abierto con bordes irregulares.
 for(let layer=0;layer<3;layer++){
@@ -153,6 +154,7 @@ rose([0,2.43,0],[.13,1,.05],.54,.9,false);
 for(let i=0;i<4;i++){
  let a=TAU*i/4+.4;
  rose([.41*Math.cos(a),2.29,.41*Math.sin(a)],[.27*Math.cos(a),1,.27*Math.sin(a)],.34,a,true);
+}
 }
 // Mariposa de alas azules; sus alas se animan de forma independiente.
 const butterflyInk=rgb('182444'),blue=rgb('246cd2'),cyan=rgb('8de3ff');

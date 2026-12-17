@@ -37,6 +37,7 @@ body {margin:0;min-width:0;overflow:hidden}
 }
 canvas {touch-action:none;cursor:grab}
 canvas:active {cursor:grabbing}
+#dedication {background:transparent;pointer-events:none}
 .music {
   display:flex;
   align-items:center;

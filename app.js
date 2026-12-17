@@ -12,11 +12,34 @@ const initialScale=lowMemory?.9:compact?1.15:1.5;
 const duration=typeof ART_DURATION==='number'?ART_DURATION:19.5;
 let state={time:reduced?5.5:0,playing:!reduced,offset:0,pitch:.19,zoom:1,glyphs:true};
 let mode='loading',renderer=null,worker=null,generation=0,dirty=true,last=0,frameSamples=[],lastAdjust=0,videoToken=0;
+const dedication=$('dedication');
+let intro=null,introTime=0,introPending=!reduced;
 
 function modeUI(){
- canvas.hidden=mode!=='3d';
+ canvas.hidden=mode!=='3d'&&!(mode==='intro'&&renderer);
  video.hidden=mode!=='video';
- poster.hidden=mode==='3d'||mode==='video';
+ poster.hidden=mode!=='static';
+ dedication.hidden=mode!=='intro';
+}
+function beginIntro(){
+ if(!introPending)return false;
+ introPending=false;
+ try{
+   intro=createDedication(dedication,density);
+   mode='intro';last=0;modeUI();
+   return true;
+ }catch(error){
+   console.warn('No se pudo preparar la dedicatoria.',error);
+   return false;
+ }
+}
+function finishIntro(){
+ intro=null;
+ dedication.width=dedication.height=1;
+ if(!renderer){enterVideo();return;}
+ mode='3d';last=0;frameSamples=[];lastAdjust=performance.now();dirty=true;modeUI();
+ try{renderer.draw(state.time,state);}
+ catch(error){renderer=null;enterVideo();}
 }
 function stopWorker(){if(worker){worker.terminate();worker=null;}generation++;}
 function setVideoTime(t){
@@ -36,10 +59,13 @@ function enterStatic(){
  ++videoToken;mode='static';video.pause();stopWorker();state.playing=false;modeUI();
 }
 function enterVideo(){
- stopWorker();mode='video';
+ stopWorker();
+ // Preparar el primer fotograma mientras se escribe la dedicatoria.
+ if(introPending)video.preload='auto';
  video.muted=true;video.defaultMuted=true;video.playsInline=true;
  if(!video.getAttribute('src')||video.error){video.src='assets/ramo-respaldo.mp4';video.load();}
- modeUI();setVideoTime(state.time);
+ if(beginIntro())return;
+ mode='video';modeUI();setVideoTime(state.time);
  if(state.playing)playVideo();else video.pause();
 }
 function generate(qualityValue,id){
@@ -73,8 +99,7 @@ async function enter3D(){
      renderer=createRenderer(canvas,data,initialScale);
    }
    if(id!==generation||mode!=='loading')return;
-   mode='3d';last=0;frameSamples=[];lastAdjust=performance.now();dirty=true;modeUI();
-   renderer.draw(state.time,state);
+   if(!beginIntro())finishIntro();
  }catch(e){
    if(id!==generation||(mode!=='loading'&&mode!=='3d'))return;
    console.info('Modo de respaldo:',e.message);renderer=null;enterVideo();
@@ -82,6 +107,7 @@ async function enter3D(){
 }
 canvas.addEventListener('webglcontextlost',event=>{
  event.preventDefault();renderer=null;
+ if(mode==='intro')modeUI();
  if(mode==='3d'||mode==='loading')enterVideo();
 });
 canvas.addEventListener('webglcontextrestored',()=>{renderer=null;});
@@ -118,8 +144,19 @@ document.addEventListener('visibilitychange',()=>{
 });
 function loop(now){
  requestAnimationFrame(loop);
- if(document.hidden||mode!=='3d'||!renderer){last=0;return;}
+ if(document.hidden){last=0;return;}
  const dt=last?now-last:0;last=now;
+ if(mode==='intro'){
+   introTime+=Math.min(dt,170)/1000;
+   if(introTime>=intro.duration){finishIntro();return;}
+   try{intro.draw(introTime,renderer);}
+   catch(error){
+     console.warn('Error al dibujar la dedicatoria.',error);
+     if(renderer){renderer=null;modeUI();}else finishIntro();
+   }
+   return;
+ }
+ if(mode!=='3d'||!renderer)return;
  if(state.playing){state.time=(state.time+Math.min(dt,170)/1000)%duration;dirty=true;}
  if(!dirty)return;
  try{renderer.draw(state.time,state);dirty=false;}
@@ -136,33 +173,75 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 
-// Un solo botón: reproducción y pausa. No se descarga el audio hasta el clic.
-const DEFAULT_TRACK='assets/musica.mp3';
-let audioToken=0;
+// El audio tiene su propio bucle, independiente de la duración del ramo.
+let audioToken=0,waitingForGesture=true,musicFailed=false;
 try{audio.volume=.65;}catch{}
 function musicUI(){
- const on=!audio.paused&&!audio.ended;
+ const on=!musicFailed&&!audio.paused&&!audio.ended;
  musicToggle.setAttribute('aria-pressed',String(on));
- $('musicText').textContent=on?'Pausar música':'Poner música';
+ $('musicText').textContent=musicFailed?'Reintentar música':on?'Pausar música':'Poner música';
  $('musicIcon').textContent=on?'Ⅱ':'♫';
 }
-function audioError(){
- musicUI();$('musicText').textContent='Reintentar música';
- $('musicStatus').textContent='No se pudo reproducir la música. Pulsa de nuevo para reintentar.';
+function audioError(error){
+ if(musicFailed)return; // El evento error y la promesa pueden avisar del mismo fallo.
+ const media=audio.error;
+ if(media?.code===1||(!media&&(error.name==='NotAllowedError'||error.name==='AbortError'))){
+   waitingForGesture=true;
+   $('musicStatus').textContent='Pulsa Poner música para iniciar la reproducción.';
+   musicUI();
+   return;
+ }
+ musicFailed=true;
+ waitingForGesture=false;
+ const reason=({2:'Error de red',3:'Error al decodificar el audio',4:'Archivo no disponible o incompatible'})[media?.code]||'No se pudo reproducir la música';
+ console.error('Música:',reason,audio.currentSrc||audio.src,media?.code,media?.message||error);
+ $('musicStatus').textContent=reason+'. Pulsa de nuevo para reintentar.';
+ musicUI();
 }
 async function startMusic(){
- const token=++audioToken;$('musicStatus').textContent='';
- if(audio.getAttribute('src')!==DEFAULT_TRACK||audio.error){audio.src=DEFAULT_TRACK;audio.load();}
- try{await audio.play();if(token===audioToken)musicUI();}
- catch(e){if(token===audioToken)audioError();}
+ const token=++audioToken;
+ const reload=musicFailed||audio.error;
+ musicFailed=false;
+ $('musicStatus').textContent='';
+ try{
+   if(reload)audio.load();
+   await audio.play();
+   if(token===audioToken)musicUI();
+ }catch(error){
+   if(token===audioToken)audioError(error);
+ }
+}
+function firstInteraction(event){
+ if(!waitingForGesture||!audio.paused||musicToggle.contains(event.target))return;
+ if(event.type==='keydown'&&(event.repeat||event.ctrlKey||event.altKey||event.metaKey))return;
+ // En pantallas táctiles el gesto se completa al levantar el dedo.
+ if(event.type==='pointerdown'&&event.pointerType!=='mouse')return;
+ startMusic();
+}
+for(const event of ['pointerdown','pointerup','touchend','click','keydown']){
+ document.addEventListener(event,firstInteraction,{passive:true});
 }
 musicToggle.addEventListener('click',()=>{
- if(audio.paused||audio.ended)startMusic();else{++audioToken;audio.pause();musicUI();}
+ if(musicFailed||audio.paused||audio.ended)startMusic();
+ else{
+   waitingForGesture=false;
+   ++audioToken;
+   audio.pause();
+   musicUI();
+ }
  if(mode==='video'&&state.playing&&video.paused)playVideo();
 });
-for(const e of ['play','pause','ended','playing'])audio.addEventListener(e,musicUI);
-audio.addEventListener('error',audioError);
+for(const e of ['play','pause','ended'])audio.addEventListener(e,musicUI);
+audio.addEventListener('playing',()=>{
+ if(audio.paused||audio.error)return;
+ waitingForGesture=false;
+ musicFailed=false;
+ $('musicStatus').textContent='';
+ musicUI();
+});
+audio.addEventListener('error',()=>{if(audio.error)audioError(audio.error);});
 musicUI();modeUI();
+startMusic();
 const params=new URLSearchParams(location.search);
 if(params.get('modo')==='video')enterVideo();else enter3D();
 })();

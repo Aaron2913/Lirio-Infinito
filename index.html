@@ -7,24 +7,26 @@
 <meta name="description" content="Un ramo de rosas y lirios en partículas, animado en 3D con una mariposa azul.">
 <title>Flores infinitas</title>
 <link rel="icon" href="assets/favicon.png" type="image/png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <link rel="preload" as="image" href="assets/poster.jpg">
-<script defer src="bouquet.js"></script>
-<script defer src="geometry.js"></script>
-<script defer src="app.js"></script>
+<script defer src="bouquet.js?v=2"></script>
+<script defer src="geometry.js?v=2"></script>
+<script defer src="dedication.js"></script>
+<script defer src="app.js?v=3"></script>
 </head>
 <body>
 <main class="experience">
   <section class="stage" aria-label="Ramo de flores tridimensional animado">
-    <img id="poster" class="art-surface" src="assets/poster.jpg" width="540" height="680" alt="Ramo de rosas y lirios en partículas, envuelto en papel rosa, con una mariposa azul.">
+    <img id="poster" class="art-surface" src="assets/poster.jpg" width="540" height="680" hidden alt="Ramo de rosas y lirios en partículas, envuelto en papel rosa, con una mariposa azul.">
     <canvas id="art" class="art-surface" hidden aria-label="Ramo animado en tres dimensiones"></canvas>
     <video id="fallback" class="art-surface" muted loop playsinline preload="none" poster="assets/poster.jpg" hidden aria-label="Animación del ramo"></video>
+    <canvas id="dedication" class="art-surface" hidden aria-label="Para ti, Allyson"></canvas>
   </section>
   <div class="music">
     <button type="button" id="musicToggle" class="music-button" aria-pressed="false">
       <span id="musicIcon" aria-hidden="true">♫</span><span id="musicText">Poner música</span>
     </button>
-    <audio id="musicAudio" preload="none" loop></audio>
+    <audio id="musicAudio" src="assets/musica.mp3?v=09ecd009094a" preload="metadata" loop></audio>
     <span id="musicStatus" class="sr-only" role="status"></span>
   </div>
 </main>
